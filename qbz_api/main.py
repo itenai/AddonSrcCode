@@ -95,6 +95,8 @@ async def lifespan(app: FastAPI):
         base_url="http://eclipse.internal",
         timeout=httpx.Timeout(TIMEOUT, connect=10.0),
         headers={"Accept": "application/json", "User-Agent": f"Eclipse-Qobuz/{VERSION}"},
+        trust_env=False,
+        proxy=None,
     )
     try:
         yield
@@ -114,18 +116,8 @@ app.include_router(native_qobuz.router, prefix="/qobuz")
 
 
 def public_base_url(request: Request) -> str:
-    """Build absolute public URLs correctly when running behind a reverse proxy."""
-    forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",", 1)[0].strip().lower()
-    forwarded_host = request.headers.get("x-forwarded-host", "").split(",", 1)[0].strip()
-    host = forwarded_host or request.headers.get("host", request.url.netloc)
-    scheme = forwarded_proto or request.url.scheme
-
-    if host.lower().split(":", 1)[0].endswith(".hf.space"):
-        scheme = "https"
-    elif scheme not in ("http", "https"):
-        scheme = "https"
-
-    return f"{scheme}://{host}".rstrip("/")
+    """Build base URL directly from the request without proxy headers."""
+    return str(request.base_url).rstrip("/")
 
 
 app.mount("/assets", StaticFiles(directory="assets", check_dir=False), name="assets")
@@ -705,7 +697,7 @@ HOME_HTML = """<!DOCTYPE html>
       margin-bottom: 18px;
     }
 
-    /* Retro/Editorial Hi-Res Badge (matches Qobuz screenshot) */
+    /* Retro/Editorial Hi-Res Badge */
     .hires-badge {
       display: inline-flex;
       flex-direction: column;
@@ -1582,5 +1574,5 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=int(os.getenv("PORT", "24610")),
         proxy_headers=False,
-        forwarded_allow_ips="*",
     )
+```[cite: 5]
